@@ -1,0 +1,453 @@
+/* ----------------------------------
+/* 焼き鳥を３本揃えるゲーム */
+/* ---------------------------------- */
+
+// 図形を描画するための<canvas>要素を取得
+const canvas = document.getElementById('gameCanvas');
+// getContext()で2Dグラフィックを描画するためのメソッドやプロパティをもつオブジェクトを取得
+const ctx = canvas.getContext('2d');
+
+
+// コンロ画像
+const konroImg = new Image()
+konroImg.src = 'img/グリル.png';
+
+// コンロオブジェクト
+const konroMtrx = {
+    cols: 5,    // 横の数
+    rows: 4,    // 縦の数
+    width: 110,
+    height: 80,
+    x: 50,   // コンロの最左x座標
+    y: 50,   // コンロの最上y座標
+    spaceX: 20,    // 隣との間隔
+    spaceY: 20,     // 上下の間隔
+
+    konroList: [],  // 各コンロ
+
+    // コンロリスト初期化
+    makeList: function (){
+        for(let i = 0; i < konroMtrx.cols; i++){
+            this.konroList[i] = [];
+            for(let j = 0; j < this.rows; j++){
+                this.konroList[i][j] = { 
+                    x: this.x + this.width * i  + this.spaceX * i, 
+                    y: this.y + this.height * j + this.spaceY * j,
+                    width: this.width,
+                    height: this.height,
+                };
+
+            }
+        }
+    },
+
+    // コンロオブジェクトを取得する
+    getKonro: function (col, row) {
+        //console.log(this.konroList[col]?.[row]);
+        return this.konroList[col]?.[row];
+    },
+
+    // コンロの上かどうか判定する
+    checkOverKonro: function (x, y){
+        
+    },
+
+    // コンロ描画
+    draw: function(){
+
+        for(let i = 0; i < this.cols; i++){
+            for(let j = 0; j < this.rows; j++){
+                let konro = this.getKonro(i, j);
+                ctx.drawImage(konroImg, konro.x,konro.y,konro.width,konro.height);
+            }
+        }
+    },
+
+
+};
+
+
+
+// 焼き鳥画像の読み込み
+const itemSources = [
+    { type: 'negima', src: 'img/ねぎま.png'},
+    { type: 'tukune', src: 'img/つくね.png'},
+    { type: 'momo', src: 'img/もも.png'},
+    { type: 'kawa', src: 'img/皮.png'},
+    { type: 'nankotsu', src: 'img/なんこつ.png'},
+    { type: 'sunagimo', src: 'img/すなぎも.png'},
+    { type: 'bonjiri', src: 'img/ぼんじり.png'},
+    { type: 'reba', src: 'img/レバー.png'},
+    { type: 'tako', src: 'img/タコ.png'},
+    { type: 'shishi', src: 'img/シシカバブ.png'},
+    { type: 'ika', src: 'img/イカ.png'},
+];
+
+// 焼き鳥画像の読み込み
+const itemImages = [];
+
+itemSources.forEach((src) => {
+  const img = new Image();
+  img.src = src.src;
+  itemImages.push({img: img, type: src.type});
+});
+
+function checkHit(x, y, obj) 
+{
+    // 矩形と点の当たり判定
+    // console.log({x,y,obj});
+    return( x >= obj.x && x <= (obj.x + obj.width ) && y >= obj.y && y <= (obj.y + obj.height));
+}
+
+// 焼き鳥リスト
+const yakitoriList = {
+    width: 31,
+    height: 70,
+    marginX: 8, // コンロとの間隔
+    marginY: 4, // コンロとの間隔
+    space: 0, // 隣の串との間隔
+
+    tKushi: null,   // ドラッグされている串
+    offsetX: 0,     // クリック位置を串の座標とのオフセット
+    offsetY: 0,
+
+    // images: [], // イメージオブジェクト
+    data: [], // 全焼き鳥の位置情報と種類を格納する
+    // data.push({col:i, row:j, pos:k, type:typ,});
+    emptyData: [],  // 空の焼き鳥スペース
+    
+    // 焼き鳥リスト描画
+    draw: function() {
+        this.data.forEach(kushi => {
+           // console.log("串タイプ：" + kushi.type);
+            if( kushi.pos < 3){
+                ctx.fillStyle = 'yellow';
+                ctx.strokeStyle = "red";     // 線の色
+                ctx.lineWidth = 1;            // 線の太さ
+                ctx.strokeRect(kushi.x, kushi.y, kushi.width, kushi.height);
+                ctx.drawImage( itemImages[kushi.type].img, kushi.x, kushi.y, kushi.width, kushi.height);
+                // // コンロの座標
+                // let x = konroList[kushi.col][kushi.row].x;
+                // let y = konroList[kushi.col][kushi.row].y;
+                // // 串位置を求める
+                // x = x + this.marginX + (this.width + this.space) * kushi.pos;
+                // y = y + this.marginY;
+                // ctx.drawImage( itemImages[kushi.type].img, x, y, this.width, this.height);
+            }
+        })
+
+        // ドラッグされている串があればもう一回上から描く
+        if(this.tKushi){
+            // console.log(itemImages[this.tKushi.type].type);
+            ctx.drawImage( itemImages[this.tKushi.type].img, this.tKushi.x, this.tKushi.y, this.tKushi.width, this.tKushi.height);
+        }
+    },
+
+    // クリックされた場所が串の上ならば、その串を設定する
+    clickdKushi: function(x, y) {
+        this.tKushi = this.data.find(kushi => kushi.pos < 3 && checkHit(x, y, kushi));
+        if( this.tKushi ){
+            this.offsetX = this.tKushi.x - x;
+            this.offsetY = this.tKushi.y - y;
+        }
+        return this.tKushi;
+    },
+
+    // 指定された場所が空きリスト上かどうかチェックする
+    checkEmptyList: function(x, y){
+        return( this.emptyData.find(kushi => kushi.pos < 3 && checkHit(x, y, kushi)));
+    },
+
+    dragKushi: function(x,y) {
+        if( this.tKushi ){
+            this.tKushi.x = x + this.offsetX;
+            this.tKushi.y = y + this.offsetY;
+        }
+    },
+
+    // お皿の場所に戻す
+    resetKushi: function() {
+        if( this.tKushi ){
+            let konro = konroMtrx.getKonro(this.tKushi.col,this.tKushi.row);
+            this.tKushi.x = konro.x + this.marginX + (this.tKushi.width + this.space) * this.tKushi.pos;
+            this.tKushi.y = konro.y + this.marginY;
+        }
+    },
+
+    // クリックが離された時の処理
+    releaseKushi: function(){
+        this.tKushi = null;
+    },
+
+    // 串移動
+    moveKushi: function(x, y){
+        // 移動先が開いていたら移動する
+
+        let newPos = this.checkEmptyList(x,y);
+        if(newPos){
+
+            console.log("移動します" + this.tKushi.type);
+
+            // 移動先を追加
+            newPos.type = this.tKushi.type;
+            this.data.push(newPos);
+            console.log({newPos});
+
+            // タイプを空にする
+            this.tKushi.type = 10;  // 仮でイカ焼き
+            // コンロの上に戻して
+            this.resetKushi();
+            // 空リストに追加
+            this.emptyData.push(this.tKushi);
+
+            //元の場所のものを削除
+            //削除処理を追加
+            let index = this.data.findIndex(kushi => kushi === this.tKushi);
+            if (index !== -1) {
+                //console.log("リストから削除");
+                this.data.splice(index, 1);
+            }
+            // 削除処理を追加
+            index = this.emptyData.findIndex(kushi => kushi === newPos);
+            if (index !== -1) {
+                //console.log("空リストから削除");
+                this.emptyData.splice(index, 1);
+            }
+            // 新しい場所の串をtKuhsiにセットする
+            this.tKushi = newPos;
+        }
+    },
+
+    checkYakitoriSet: function(col, row) {
+        // 同じ串が3本揃ったか確認する
+        console.log("("+col+","+row+")"  );
+        const kushis = this.data.filter(kushi => kushi.pos < 3 && kushi.col == col && kushi.row == row);
+        if(kushis.length < 3){
+            // ３個揃ってなかったらfalse
+            return false;
+        }
+        let type = kushis[0].type;
+        for( let i = 1; i < kushis.length; i++ ){
+            if( type != kushis[i].type){
+                return false;
+            } else {
+                type = kushis[i].type
+            }
+        }
+        return true;
+
+    },
+
+    // 揃ったコンロの串を削除する処理
+    deleteMatchedKushi: function(col, row)
+    {
+        // 指定コンロ上の串を取得
+        console.log("削除("+col+","+row+")"  );
+        const kushis = this.data.filter(kushi => kushi.pos < 3 && kushi.col == col && kushi.row == row);
+        if( kushis.length != 3 ){
+            return; // ３つ以外はエラー
+        }
+
+        // 空きリストに追加する
+        kushis.forEach((kushi) => {
+            kushi.type = 10;    // 仮にイカ焼きにしておく
+            this.emptyData.push(kushi);
+        });
+
+        // 串データから削除する
+        this.data = this.data.filter(kushi => !(kushi.pos < 3 && kushi.col == col && kushi.row == row));
+
+    },
+
+    // 控えの串を出す処理
+    setNewSushis: function(col, row){
+
+    }
+
+
+
+
+}
+
+// 焼き鳥リスト作成
+function makeYakitori()
+{
+    // 難易度が高い方が串の種類が増える(未実装)
+    // まずは5種類
+    // 皿は 5×4  20皿
+    // 串は最大60本
+    // 一種類3の倍数本
+
+    // 90本準備する
+    // 30組できるのでそれぞれ6組
+
+    // 串を90本用意する
+    let tmpList = [];
+    let typ = 0;
+    while( tmpList.length < 90 ){
+        for( let i = 0; i < 3; i++){
+            tmpList.push({type:typ});
+        }
+        if( typ == 4){
+            typ = 0;
+        }else{
+            typ++;
+        }
+    }
+    while( tmpList.length < 120 ){
+            tmpList.push({type:5});    // 空きで後ろを埋める
+    }
+
+    // 各コンロに配置する
+    for(let i = 0; i < konroMtrx.cols; i++){
+        for(let j = 0; j < konroMtrx.rows; j++){
+            // ランダムな数字を
+            // 最大6個焼き鳥を乗せる(0-2：1枚目、3-5：2枚目の皿)
+            for( let k = 0; k < 6; k++){
+                const rnd = Math.floor(Math.random() * (tmpList.length));
+                let typ = tmpList[rnd].type;
+                // 焼き鳥があれば設定する
+                let konro = konroMtrx.getKonro(i,j);
+                if( typ < 5){
+                    yakitoriList.data.push({
+                        x: (konro.x + yakitoriList.marginX + (yakitoriList.width + yakitoriList.space) * (k % 3)),
+                        y: (konro.y + yakitoriList.marginY),
+                        width: yakitoriList.width,
+                        height: yakitoriList.height,  
+                        col:i,
+                        row:j, 
+                        pos:k, 
+                        type:typ,
+                    });
+                } else {
+                    // 空きリストに追加する
+                    yakitoriList.emptyData.push({
+                        x: (konro.x + yakitoriList.marginX + (yakitoriList.width + yakitoriList.space) * (k % 3)),
+                        y: (konro.y + yakitoriList.marginY),
+                        width: yakitoriList.width,
+                        height: yakitoriList.height,  
+                        col:i,
+                        row:j, 
+                        pos:k, 
+                        type:typ,
+                    });
+                }
+                // あってもなくても削除
+                tmpList.splice(rnd, 1);
+            }
+
+        }
+    }
+
+}
+
+
+
+
+ 
+
+// function writeSelectedKushi(){
+//     //console.log({tKushi}):
+//     if(!tKushi)return;
+//     //console.log("tKushi.type");
+
+//     ctx.fillStyle = 'black';
+//     ctx.font = '20px Arial';
+//     ctx.textAlign = 'left';
+//     ctx.fillText('Type: ' + itemImages[tKushi.type].type, 5, 20);
+// }
+
+function init()
+{
+    // コンロ初期化
+    konroMtrx.makeList();
+
+    // 焼き鳥初期化
+    makeYakitori();
+
+
+}
+
+function update()
+{
+
+}
+
+function draw()
+{
+    ctx.clearRect(0, 0, canvas.width, canvas.height); // 画面をクリア
+
+    // コンロ描画
+    konroMtrx.draw();
+
+    // 焼き鳥描画
+    yakitoriList.draw();
+
+    //writeSelectedKushi();
+}
+
+let mouseX; // マウスのx座標
+let mouseY; // マウスのy座標
+let state = false;  // マウスのクリック状況
+let tKushi; // クリックされた串
+
+function mouseDown(e)
+{
+    // 焼き鳥の上の場合だけ処理する
+    yakitoriList.clickdKushi(e.offsetX, e.offsetY);
+
+    // console.log({tKushi});
+
+    // クリックした座標位置を取得
+    // mouseX = e.offsetX;
+    // mouseY = e.offsetY;
+}
+function mouseUp(e)
+{
+    // 串が移動するかどうか確認
+    yakitoriList.moveKushi(e.offsetX, e.offsetY);
+    if(yakitoriList.checkYakitoriSet(yakitoriList.tKushi.col,yakitoriList.tKushi.row)){
+
+        ctx.strokeStyle = "gold";
+        ctx.lineWidth = 4;
+        ctx.strokeRect(yakitoriList.tKushi.x, yakitoriList.tKushi.y, yakitoriList.tKushi.width, yakitoriList.tKushi.height);
+        console.log("揃った！");
+
+        yakitoriList.deleteMatchedKushi(yakitoriList.tKushi.col,yakitoriList.tKushi.row);
+
+
+    } else {
+        console.log("揃ってない！");
+    }
+    yakitoriList.resetKushi();
+    yakitoriList.releaseKushi();
+
+}
+
+
+function mouseMove(e)
+{
+    // クリックされているときだけ処理する
+    //if(!state) return;
+    
+    // mouseX = e.offsetX;
+    // mouseY = e.offsetY;
+
+    yakitoriList.dragKushi(e.offsetX,e.offsetY);
+
+}
+
+canvas.addEventListener('mousemove', mouseMove);
+canvas.addEventListener('mousedown', mouseDown);
+canvas.addEventListener('mouseup', mouseUp);
+
+// ゲームループ
+function loop() {
+    update();
+    draw();
+    requestAnimationFrame(loop);    // ブラウザにとって最適なタイミングで関数を処理する
+}
+
+// メイン処理
+init();
+loop();
