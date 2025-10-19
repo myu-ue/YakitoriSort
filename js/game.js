@@ -75,7 +75,7 @@ const itemSources = [
     { type: 'momo', src: 'img/もも.png'},
     { type: 'kawa', src: 'img/皮.png'},
     { type: 'nankotsu', src: 'img/なんこつ.png'},
-    { type: 'sunagimo', src: 'img/すなぎも.png'},
+    { type: 'sunagimo', src: 'img/砂肝.png'},
     { type: 'bonjiri', src: 'img/ぼんじり.png'},
     { type: 'reba', src: 'img/レバー.png'},
     { type: 'tako', src: 'img/タコ.png'},
@@ -115,24 +115,46 @@ const yakitoriList = {
     data: [], // 全焼き鳥の位置情報と種類を格納する
     // data.push({col:i, row:j, pos:k, type:typ,});
     emptyData: [],  // 空の焼き鳥スペース
-    
+
+    // 串１本の描画
+    drawKushi: function(kushi){
+
+        if( false ){//kushi.isDisappearing ){
+            const alpha = 1 - kushi.effectFrame / 20;
+            ctx.save();
+            ctx.globalAlpha = alpha;
+            ctx.drawImage(itemImages[kushi.type].img, kushi.x, kushi.y,kushi.width, kushi.heigh);
+            ctx.restore();
+
+            // キラキラ演出（例）
+            ctx.beginPath();
+            ctx.arc(kushi.x + 20, kushi.y + 20, 10 + kushi.effectFrame, 0, Math.PI * 2);
+            ctx.strokeStyle = `rgba(255, 215, 0, ${alpha})`;
+            ctx.stroke();
+
+            kushi.effectFrame++;
+            if (kushi.effectFrame > 20) {
+                kushi.isDisappearing = false;
+                kushi.toBeDeleted = true;
+            }
+        } else{
+            ctx.drawImage( itemImages[kushi.type].img, kushi.x, kushi.y, kushi.width, kushi.height);
+        }
+
+    },
+
+
     // 焼き鳥リスト描画
     draw: function() {
         this.data.forEach(kushi => {
            // console.log("串タイプ：" + kushi.type);
             if( kushi.pos < 3){
-                ctx.fillStyle = 'yellow';
-                ctx.strokeStyle = "red";     // 線の色
-                ctx.lineWidth = 1;            // 線の太さ
-                ctx.strokeRect(kushi.x, kushi.y, kushi.width, kushi.height);
-                ctx.drawImage( itemImages[kushi.type].img, kushi.x, kushi.y, kushi.width, kushi.height);
-                // // コンロの座標
-                // let x = konroList[kushi.col][kushi.row].x;
-                // let y = konroList[kushi.col][kushi.row].y;
-                // // 串位置を求める
-                // x = x + this.marginX + (this.width + this.space) * kushi.pos;
-                // y = y + this.marginY;
-                // ctx.drawImage( itemImages[kushi.type].img, x, y, this.width, this.height);
+                this.drawKushi(kushi);
+                // ctx.fillStyle = 'yellow';
+                // ctx.strokeStyle = "red";     // 線の色
+                // ctx.lineWidth = 1;            // 線の太さ
+                // ctx.strokeRect(kushi.x, kushi.y, kushi.width, kushi.height);
+                // ctx.drawImage( itemImages[kushi.type].img, kushi.x, kushi.y, kushi.width, kushi.height);
             }
         })
 
@@ -216,6 +238,7 @@ const yakitoriList = {
             // 新しい場所の串をtKuhsiにセットする
             this.tKushi = newPos;
         }
+        return newPos;
     },
 
     checkYakitoriSet: function(col, row) {
@@ -241,6 +264,9 @@ const yakitoriList = {
     // 揃ったコンロの串を削除する処理
     deleteMatchedKushi: function(col, row)
     {
+        // 目印のものを消す
+        this.data = this.data.filter(k => !k.toBeDeleted);
+
         // 指定コンロ上の串を取得
         console.log("削除("+col+","+row+")"  );
         const kushis = this.data.filter(kushi => kushi.pos < 3 && kushi.col == col && kushi.row == row);
@@ -259,10 +285,42 @@ const yakitoriList = {
 
     },
 
+    // 指定されたコンロが空かどうか調べる
+    isKonroEmpty: function(col,row){
+        const kushis = this.data.filter(kushi => kushi.pos < 3 && kushi.col == col && kushi.row == row);
+        console.log(`串(${col},${row})残り${kushis.length}`);
+        if( kushis.length == 0 ){
+            return true;
+        } else {
+            return false;
+        }
+
+    },
+
     // 控えの串を出す処理
     setNewSushis: function(col, row){
+        // 控えの串の有無を検索する
+        const kushis = this.data.filter(kushi => (kushi.pos >= 3 && kushi.col == col && kushi.row == row));
+        // const kushis = this.data.filter(kushi => (kushi.col == col && kushi.row == row));
+        console.log("フィルタ結果" + kushis.length + "本(" + col + "," + row + ")");
+        if(kushis.length > 0){
+            // 1つ前のコンロに移動
+            console.log("控え串あり");
+            kushis.forEach(kushi =>{kushi.pos -=3 });
+        } else {
+            console.log("控え串なし");
 
-    }
+        }
+        // 座標設定
+
+
+    },
+
+    // 消え演出開始処理
+    triggerKushisEffect: function (kushi) {
+         kushi.isDisappearing = true;
+        kushi.effectFrame = 0;
+    },
 
 
 
@@ -314,10 +372,13 @@ function makeYakitori()
                         y: (konro.y + yakitoriList.marginY),
                         width: yakitoriList.width,
                         height: yakitoriList.height,  
-                        col:i,
-                        row:j, 
-                        pos:k, 
-                        type:typ,
+                        col: i,
+                        row: j, 
+                        pos: k, 
+                        type: typ,
+                        matched: false,
+                        isDisappearing: false,
+                        effectFrame: 0,
                     });
                 } else {
                     // 空きリストに追加する
@@ -330,6 +391,9 @@ function makeYakitori()
                         row:j, 
                         pos:k, 
                         type:typ,
+                        matched: false,
+                        isDisappearing: false,
+                        effectFrame: 0,
                     });
                 }
                 // あってもなくても削除
@@ -404,20 +468,37 @@ function mouseDown(e)
 }
 function mouseUp(e)
 {
+
+    // 移動する前の串の位置(コンロ)を保存する
+    const col = yakitoriList.tKushi.col;
+    const row = yakitoriList.tKushi.row;
     // 串が移動するかどうか確認
-    yakitoriList.moveKushi(e.offsetX, e.offsetY);
-    if(yakitoriList.checkYakitoriSet(yakitoriList.tKushi.col,yakitoriList.tKushi.row)){
+    if(yakitoriList.moveKushi(e.offsetX, e.offsetY)){
+        // 串移動した場合
+        // 移動元のコンロが空になったら次の串セットを出す
+        if(yakitoriList.isKonroEmpty(col,row)){
+            console.log("控えの串セット");
+            yakitoriList.setNewSushis(col,row);
+        }
 
-        ctx.strokeStyle = "gold";
-        ctx.lineWidth = 4;
-        ctx.strokeRect(yakitoriList.tKushi.x, yakitoriList.tKushi.y, yakitoriList.tKushi.width, yakitoriList.tKushi.height);
-        console.log("揃った！");
+        // 移動先が3本揃ったら、串を消して次の串を出す
+        if(yakitoriList.checkYakitoriSet(yakitoriList.tKushi.col,yakitoriList.tKushi.row)){
 
-        yakitoriList.deleteMatchedKushi(yakitoriList.tKushi.col,yakitoriList.tKushi.row);
+            ctx.strokeStyle = "gold";
+            ctx.lineWidth = 4;
+            ctx.strokeRect(yakitoriList.tKushi.x, yakitoriList.tKushi.y, yakitoriList.tKushi.width, yakitoriList.tKushi.height);
+            console.log("揃った！");
 
+            // 串が消える演出を開始する
 
-    } else {
-        console.log("揃ってない！");
+            // 揃った串を削除
+            yakitoriList.deleteMatchedKushi(yakitoriList.tKushi.col,yakitoriList.tKushi.row);
+            // 次の串を出す
+            yakitoriList.setNewSushis(yakitoriList.tKushi.col,yakitoriList.tKushi.row);
+
+        } else {
+            console.log("揃ってない！");
+        }
     }
     yakitoriList.resetKushi();
     yakitoriList.releaseKushi();
