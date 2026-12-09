@@ -386,42 +386,43 @@ const yakitoriList = {
 function makeYakitori()
 {
     // 難易度が高い方が串の種類が増える(未実装)
-    // まずは5種類
+    // まずは5(11)種類
     // 皿は 5×4  20皿
     // 串は最大60本
     // 一種類3の倍数本
 
     // 90本準備する
     // 30組できるのでそれぞれ6組
+    // ４組で132本
 
-    // 串を90本用意する
+    // 串を90(132)本用意する
     let tmpList = [];
     let typ = 0;
-    while( tmpList.length < 90 ){
+    while( tmpList.length < 132 ){
         for( let i = 0; i < 3; i++){
             tmpList.push({type:typ});
         }
-        if( typ == 4){
+        if( typ == 10){
             typ = 0;
         }else{
             typ++;
         }
     }
-    while( tmpList.length < 120 ){
-            tmpList.push({type:5});    // 空きで後ろを埋める
+    while( tmpList.length < 180 ){
+            tmpList.push({type:11});    // 空きで後ろを埋める
     }
 
     // 各コンロに配置する
     for(let i = 0; i < konroMtrx.cols; i++){
         for(let j = 0; j < konroMtrx.rows; j++){
             // ランダムな数字を
-            // 最大6個焼き鳥を乗せる(0-2：1枚目、3-5：2枚目の皿)
-            for( let k = 0; k < 6; k++){
+            // 最大6個焼き鳥を乗せる(0-2：1枚目、3-5：2枚目の皿、6-8：3枚目)
+            for( let k = 0; k < 9; k++){
                 const rnd = Math.floor(Math.random() * (tmpList.length));
                 let typ = tmpList[rnd].type;
                 // 焼き鳥があれば設定する
                 let konro = konroMtrx.getKonro(i,j);
-                if( typ < 5){
+                if( typ < 11){
                     yakitoriList.data.push({
                         x: (konro.x + yakitoriList.marginX + (yakitoriList.width + yakitoriList.space) * (k % 3)),
                         y: (konro.y + yakitoriList.marginY),
@@ -542,7 +543,9 @@ function mouseUp(e)
 {
 
     // 移動する前の串の位置(コンロ)を保存する
-    const kushi = yakitoriList.tKushi
+    const kushi = yakitoriList.tKushi;
+    if (!kushi) return;
+
     const col = kushi.col;
     const row = kushi.row;
     // 串が移動するかどうか確認
@@ -593,9 +596,13 @@ function mouseMove(e)
 
 }
 
-canvas.addEventListener('mousemove', mouseMove);
-canvas.addEventListener('mousedown', mouseDown);
-canvas.addEventListener('mouseup', mouseUp);
+// canvas.addEventListener('mousemove', mouseMove);
+// canvas.addEventListener('mousedown', mouseDown);
+// canvas.addEventListener('mouseup', mouseUp);
+canvas.addEventListener('pointermove', mouseMove);
+canvas.addEventListener('pointerdown', mouseDown);
+canvas.addEventListener('pointerup', mouseUp);
+
 
 // ゲームループ
 function loop() {
