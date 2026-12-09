@@ -1,6 +1,10 @@
+html {
+    overscroll-behavior-y: none;
+}
+
 canvas {
     background: rgb(246, 228, 170);
     display: block;
     margin: 0 auto;
-    touch-action: : none;
+    touch-action: none;
 }
