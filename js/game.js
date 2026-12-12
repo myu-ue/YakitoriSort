@@ -328,8 +328,6 @@ const yakitoriList = {
         }
 
 
-
-
     },
 
     // 指定されたコンロが空かどうか調べる
@@ -371,21 +369,6 @@ const yakitoriList = {
 
         // 座標設定
 
-
-    },
-
-    // 空きデータから指定されたコンロのデータを消す
-    deletefromEmptyData: function (col, row) {
-
-        // 指定のコンロ上の空き
-        const kushis = this.emptyData.filter(k => (k.pos < 3 && k.col == col && k.row == row));
-        console.log(`空きリストの長さ１${this.emptyData.length}`);
-        if( kushis.length > 0 ){
-            console.log(`もとあったコンロの空きリストを消すc${col}r${row}${kushis.length}本`);
-            kushis.forEach(k => {k.pos -=3 });
-            this.emptyData = this.emptyData.filter(k => !(k.pos >= 3 && k.col == col && k.row == row));                       
-        }
-        console.log(`空きリストの長さ２${this.emptyData.length}`);
 
     },
 
