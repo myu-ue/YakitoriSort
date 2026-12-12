@@ -129,10 +129,16 @@ const yakitoriList = {
     drawKushi: function(kushi){
 
         if( kushi.isDisappearing ){
+            if( kushi.effectDelay > 0 ){
+                ctx.drawImage(itemImages[kushi.type].img, kushi.x, kushi.y, kushi.width, kushi.height);
+                kushi.effectDelay--;
+                return;
+            }
+
             const alpha = 1 - kushi.effectFrame / 20;
             ctx.save();
             ctx.globalAlpha = alpha;
-            ctx.drawImage(itemImages[kushi.type].img, kushi.x, kushi.y,kushi.width, kushi.heigh);
+            ctx.drawImage(itemImages[kushi.type].img, kushi.x, kushi.y, kushi.width, kushi.height);
             ctx.restore();
 
             // キラキラ演出（例）
@@ -271,7 +277,7 @@ const yakitoriList = {
 
     },
 
-    // 揃ったコンロの串を削除する処理
+    // 揃ったコンロの串を削除する処理(今未使用)
     deleteMatchedKushi: function(col, row)
     {
         // 目印のものを消す
@@ -310,16 +316,18 @@ const yakitoriList = {
         // 目印のものを消す
         this.data = this.data.filter(k => !k.toBeDeleted);
 
-        //  串削除
-        // 空きリストに追加する
-        kushis.forEach((kushi) => {
-            kushi.type = 10;    // 仮にイカ焼きにしておく
-            kushi.toBeDeleted = false;
-            this.emptyData.push(kushi);
-        });
-
         // 次の串を出す        
-        this.setNewSushis(kushis[0].col,kushis[0].row);
+        if( !this.setNewKushis(kushis[0].col,kushis[0].row)){
+            // 次の串がなかったら
+            // 空きリストに追加する.次の串があるときは追加しなくても
+            kushis.forEach((kushi) => {
+                kushi.type = 10;    // 仮にイカ焼きにしておく
+                kushi.toBeDeleted = false;
+                this.emptyData.push(kushi);
+            });
+        }
+
+
 
 
     },
@@ -337,21 +345,47 @@ const yakitoriList = {
     },
 
     // 控えの串を出す処理
-    setNewSushis: function(col, row){
+    setNewKushis: function(col, row){
         // 控えの串の有無を検索する
         const kushis = this.data.filter(kushi => (kushi.pos >= 3 && kushi.col == col && kushi.row == row));
-        // const kushis = this.data.filter(kushi => (kushi.col == col && kushi.row == row));
+        
         console.log("フィルタ結果" + kushis.length + "本(" + col + "," + row + ")");
         if(kushis.length > 0){
             // 1つ前のコンロに移動
             console.log("控え串あり");
             kushis.forEach(kushi =>{kushi.pos -=3 });
+            // コンロ上の空きを削除して
+            this.emptyData = this.emptyData.filter(k => !(k.pos < 3 && k.col == col && k.row == row))
+            // 控えの空きがあれば前にシフト
+            const emptyKushis = this.emptyData.filter(kushi => (kushi.pos >= 3 && kushi.col == col && kushi.row == row));
+            if(emptyKushis.length > 0){
+                console.log(`${emptyKushis.length}空き`);
+                emptyKushis.forEach(kushi =>{kushi.pos -=3 });
+            }
+            return true;
         } else {
             console.log("控え串なし");
+            return false
 
         }
+
         // 座標設定
 
+
+    },
+
+    // 空きデータから指定されたコンロのデータを消す
+    deletefromEmptyData: function (col, row) {
+
+        // 指定のコンロ上の空き
+        const kushis = this.emptyData.filter(k => (k.pos < 3 && k.col == col && k.row == row));
+        console.log(`空きリストの長さ１${this.emptyData.length}`);
+        if( kushis.length > 0 ){
+            console.log(`もとあったコンロの空きリストを消すc${col}r${row}${kushis.length}本`);
+            kushis.forEach(k => {k.pos -=3 });
+            this.emptyData = this.emptyData.filter(k => !(k.pos >= 3 && k.col == col && k.row == row));                       
+        }
+        console.log(`空きリストの長さ２${this.emptyData.length}`);
 
     },
 
@@ -363,6 +397,7 @@ const yakitoriList = {
             kushis.forEach(kushi =>{
                 kushi.isDisappearing = true;
                 kushi.effectFrame = 0;
+                kushi.effectDelay = 30;
             });
         }
         
@@ -415,11 +450,26 @@ function makeYakitori()
     // 各コンロに配置する
     for(let i = 0; i < konroMtrx.cols; i++){
         for(let j = 0; j < konroMtrx.rows; j++){
+            // 1皿の串の種類をためる
+            let typ3 = []; // 一皿分の串をためる
             // ランダムな数字を
-            // 最大6個焼き鳥を乗せる(0-2：1枚目、3-5：2枚目の皿、6-8：3枚目)
+            // 最大6(9)個焼き鳥を乗せる(0-2：1枚目、3-5：2枚目の皿、6-8：3枚目)
             for( let k = 0; k < 9; k++){
-                const rnd = Math.floor(Math.random() * (tmpList.length));
+                let rnd = Math.floor(Math.random() * (tmpList.length));
                 let typ = tmpList[rnd].type;
+                typ3.push(typ);
+                // console.log(`${typ}`);
+                if( typ3.length === 3){
+                    // ３つとも同じならば選び直し
+                    while(typ3[0]== typ3[1] && typ3[0] === typ3[2]){
+                        console.log("えらびなおし"); 
+                        rnd = Math.floor(Math.random() * (tmpList.length));
+                        typ = tmpList[rnd].type;
+                        typ3[2] = typ;
+                    }
+                    // console.log(`${typ3[0]}:${typ3[1]}:${typ3[2]}`); 
+                    typ3.length = 0;
+                }
                 // 焼き鳥があれば設定する
                 let konro = konroMtrx.getKonro(i,j);
                 if( typ < 11){
@@ -435,6 +485,7 @@ function makeYakitori()
                         matched: false,
                         isDisappearing: false,
                         effectFrame: 0,
+                        effectDelay: 0,
                     });
                 } else {
                     // 空きリストに追加する
@@ -450,6 +501,7 @@ function makeYakitori()
                         matched: false,
                         isDisappearing: false,
                         effectFrame: 0,
+                        effectDelay: 0,
                     });
                 }
                 // あってもなくても削除
@@ -554,7 +606,7 @@ function mouseUp(e)
         // 移動元のコンロが空になったら次の串セットを出す
         if(yakitoriList.isKonroEmpty(col,row)){
             console.log("控えの串セット");
-            yakitoriList.setNewSushis(col,row);
+            yakitoriList.setNewKushis(col,row);
         }
 
         // 移動先が3本揃ったら、串を消して次の串を出す
@@ -572,7 +624,7 @@ function mouseUp(e)
             // 揃った串を削除
             //yakitoriList.deleteMatchedKushi(yakitoriList.tKushi.col,yakitoriList.tKushi.row);
             // 次の串を出す
-            //yakitoriList.setNewSushis(yakitoriList.tKushi.col,yakitoriList.tKushi.row);
+            //yakitoriList.setNewKushis(yakitoriList.tKushi.col,yakitoriList.tKushi.row);
 
         } else {
             console.log("揃ってない！");
